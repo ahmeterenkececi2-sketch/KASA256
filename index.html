@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AES-256 Çelik Kasa | Güvenli Dijital Kasa</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        vault: {
+                            950: '#07090e',
+                            900: '#0d111a',
+                            850: '#131824',
+                            800: '#1b2232',
+                            700: '#283248',
+                            accent: '#10b981', // Emerald 500
+                            accentHover: '#059669',
+                            danger: '#ef4444',
+                            warning: '#f59e0b'
+                        }
+                    },
+                    boxShadow: {
+                        'steel': '0 20px 50px -12px rgba(0, 0, 0, 0.8), inset 0 1px 0 0 rgba(255, 255, 255, 0.08)',
+                        'glow': '0 0 20px rgba(16, 185, 129, 0.25)',
+                        'glow-red': '0 0 20px rgba(239, 68, 68, 0.25)',
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-vault-950 text-slate-200 font-sans min-h-screen flex flex-col selection:bg-emerald-500/30 selection:text-emerald-200 antialiased">
+
+    <!-- Üst Bilgi / Durum Çubuğu (Mevcut kasa kilitliyken gizlenir, kasa açıkken görünür) -->
+    <header id="main-header" class="border-b border-slate-800/80 bg-vault-900/90 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div id="status-indicator" class="w-10 h-10 rounded-xl bg-vault-800 border border-slate-700 flex items-center justify-center text-red-400 shadow-inner transition-all duration-500">
+                    <i id="header-lock-icon" class="fa-solid fa-vault text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-slate-100 tracking-tight flex items-center gap-2 text-base sm:text-lg">
+                        KASA-256
+                        <span class="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-slate-800 text-emerald-400 border border-emerald-500/20">AES-256-GCM</span>
+                    </h1>
+                    <p id="vault-status-text" class="text-xs text-slate-400 font-mono">DURUM: KİLİTLİ • SIFIR BİLGİ MİMARİSİ</p>
+                </div>
+            </div>
+
+            <!-- Kasa Açıkken Görünecek Kontroller -->
+            <div id="unlocked-controls" class="hidden flex items-center gap-2 sm:gap-3">
+                <button onclick="openRawModal()" class="p-2.5 sm:px-3.5 sm:py-2 rounded-xl bg-vault-800 hover:bg-vault-700 border border-slate-700/80 text-slate-300 text-xs font-medium transition flex items-center gap-2" title="Şifrelenmiş Ham Veri & Yedek">
+                    <i class="fa-solid fa-code text-emerald-400"></i>
+                    <span class="hidden sm:inline">Ham Veri / Yedek</span>
+                </button>
+                <button onclick="lockVault()" class="px-3.5 py-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-400 text-xs font-semibold transition flex items-center gap-2 shadow-sm">
+                    <i class="fa-solid fa-lock"></i>
+                    <span>Kasayı Kilitle</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Ana İçerik Alanı -->
+    <main class="flex-1 flex flex-col items-center justify-center p-4 sm:p-6">
+
+        <!-- 1. EKRAN: KASA KİLİTLİ / OLUŞTURMA EKRANI -->
+        <section id="lock-screen" class="w-full max-w-md transition-all duration-300">
+            <!-- Çelik Kasa Görsel Mekanizması -->
+            <div id="lock-card" class="bg-gradient-to-b from-vault-850 to-vault-900 border border-slate-700/70 rounded-3xl p-6 sm:p-8 shadow-steel relative overflow-hidden">
+                <!-- Köşe Perçinleri (Çelik Kasa Estetiği) -->
+                <div class="absolute top-3 left-3 w-2 h-2 rounded-full bg-slate-700 shadow-inner"></div>
+                <div class="absolute top-3 right-3 w-2 h-2 rounded-full bg-slate-700 shadow-inner"></div>
+                <div class="absolute bottom-3 left-3 w-2 h-2 rounded-full bg-slate-700 shadow-inner"></div>
+                <div class="absolute bottom-3 right-3 w-2 h-2 rounded-full bg-slate-700 shadow-inner"></div>
+
+                <!-- Kasa Çarkı / İkon -->
+                <div id="wheel-wrapper" class="flex flex-col items-center text-center mb-7">
+                    <div id="vault-wheel" class="w-24 h-24 rounded-full bg-gradient-to-tr from-slate-900 via-slate-800 to-slate-700 p-1.5 shadow-2xl border border-slate-600/50 mb-4 flex items-center justify-center transition-transform duration-700">
+                        <div class="w-full h-full rounded-full bg-vault-950 border-2 border-dashed border-slate-600 flex items-center justify-center relative">
+                            <div class="w-12 h-12 rounded-full bg-vault-850 border border-slate-700 flex items-center justify-center shadow-inner">
+                                <i id="wheel-icon" class="fa-solid fa-shield-halved text-2xl text-emerald-400"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="lock-header-texts">
+                        <h2 id="lock-title" class="text-xl sm:text-2xl font-bold text-white tracking-tight">Kasa Kilidini Aç</h2>
+                        <p id="lock-subtitle" class="text-sm text-slate-400 mt-1.5 leading-relaxed">
+                            Verileriniz tarayıcınızda 256-bit AES-GCM ile şifrelenmiştir. Erişmek için ana parolanızı girin.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Parola Formu -->
+                <form id="auth-form" onsubmit="handleAuthSubmit(event)" class="space-y-4">
+                    <div>
+                        <label id="master-password-label" for="master-password" class="block text-xs font-medium text-slate-400 uppercase tracking-wider mb-1.5">Ana Kasa Parolası</label>
+                        <div class="relative flex items-center gap-2">
+                            <div class="relative flex-1">
+                                <input type="password" id="master-password" required autocomplete="off" placeholder="••••••••••••"
+                                    class="w-full bg-vault-950/90 border border-slate-700 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 rounded-xl px-4 py-3.5 pr-11 text-slate-100 font-mono text-sm outline-none transition">
+                                <button type="button" onclick="togglePasswordVisibility('master-password', 'eye-1')" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 p-1">
+                                    <i id="eye-1" class="fa-regular fa-eye"></i>
+                                </button>
+                            </div>
+                            <!-- Minimalist Kilit Açma Butonu (Mevcut kasa kilitliyken aktif olur) -->
+                            <button type="submit" id="minimal-unlock-btn" title="Kilidi Aç (Enter)"
+                                class="hidden shrink-0 w-12 h-12 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white shadow-glow transition flex items-center justify-center">
+                                <i class="fa-solid fa-arrow-right"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Yeni Kasa Oluştururken Görünecek Parola Doğrulama -->
+                    <div id="confirm-password-group" class="hidden space-y-4">
+                        <div>
+                            <label for="confirm-password" class="block text-xs font-medium text-slate-400 uppercase tracking-wider mb-1.5">Parolayı Doğrula</label>
+                            <div class="relative">
+                                <input type="password" id="confirm-password" autocomplete="off" placeholder="Parolayı tekrar girin"
+                                    class="w-full bg-vault-950/90 border border-slate-700 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 rounded-xl px-4 py-3.5 pr-12 text-slate-100 font-mono text-sm outline-none transition">
+                                <button type="button" onclick="togglePasswordVisibility('confirm-password', 'eye-2')" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 p-1">
+                                    <i id="eye-2" class="fa-regular fa-eye"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Parola Gücü Göstergesi -->
+                        <div class="bg-vault-950/60 p-3 rounded-xl border border-slate-800">
+                            <div class="flex justify-between text-xs mb-1.5">
+                                <span class="text-slate-400">Parola Güvenliği:</span>
+                                <span id="strength-label" class="font-mono font-medium text-slate-500">Girilmedi</span>
+                            </div>
+                            <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                                <div id="strength-bar" class="h-full w-0 bg-red-500 transition-all duration-300"></div>
+                            </div>
+                            <p class="text-[11px] text-slate-500 mt-2 leading-snug">
+                                <i class="fa-solid fa-triangle-exclamation text-amber-500 mr-1"></i>
+                                Ana parola hiçbir yere kaydedilmez. Parolayı unutursanız verilere erişim <strong>imkansızdır</strong>.
+                            </p>
+                        </div>
+                    </div>
+
+                    <button type="submit" id="auth-submit-btn"
+                        class="w-full py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white font-semibold text-sm shadow-glow transition flex items-center justify-center gap-2 mt-2">
+                        <i class="fa-solid fa-key"></i>
+                        <span id="auth-btn-text">Kasayı Aç</span>
+                    </button>
+                </form>
+
+                <!-- Alt Seçenekler (Yalnızca ilk kurulumda yedek yüklemek için görünür) -->
+                <div id="lock-footer-actions" class="mt-6 pt-5 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <label class="cursor-pointer text-slate-400 hover:text-emerald-400 transition flex items-center gap-1.5 py-1">
+                        <i class="fa-solid fa-file-import"></i>
+                        <span>JSON Yedek Yükle</span>
+                        <input type="file" id="import-file-input" accept=".json" class="hidden" onchange="importBackupFile(event)">
+                    </label>
+
+                    <button type="button" id="reset-vault-trigger" onclick="openResetModal()" class="text-slate-500 hover:text-red-400 transition flex items-center gap-1.5 py-1">
+                        <i class="fa-solid fa-trash-can"></i>
+                        <span>Kasayı Sıfırla</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Kriptografik Bilgi Rozeti (Yalnızca ilk kurulumda görünür) -->
+            <div id="crypto-badge" class="mt-4 text-center text-[11px] font-mono text-slate-500 flex items-center justify-center gap-3">
+                <span>PBKDF2-SHA256 (310.000 İterasyon)</span>
+                <span>•</span>
+                <span>AES-256-GCM</span>
+            </div>
+        </section>
+
+        <!-- 2. EKRAN: KASA İÇERİĞİ (KİLİT AÇIKKEN) -->
+        <section id="vault-dashboard" class="hidden w-full max-w-6xl space-y-6">
+            
+            <!-- Üst Aksiyon ve Arama Çubuğu -->
+            <div class="bg-vault-900 border border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row gap-4 items-stretch sm:items-center justify-between shadow-lg">
+                <div class="relative flex-1">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 text-sm"></i>
+                    <input type="text" id="search-notes" oninput="renderNotes()" placeholder="Gizli notlarda başlık, etiket veya içerik ara..."
+                        class="w-full bg-vault-950 border border-slate-800 focus:border-emerald-500/60 rounded-xl pl-10 pr-4 py-2.5 text-sm text-slate-200 outline-none transition">
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <div class="text-xs font-mono text-slate-400 bg-vault-950 px-3 py-2.5 rounded-xl border border-slate-800 hidden md:flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                        <span id="note-count-badge">0 Kayıt Şifreli</span>
+                    </div>
+                    <button onclick="openNoteModal()" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm shadow-glow transition flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-plus"></i>
+                        <span>Yeni Gizli Kayıt</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Boş Durum (Kayıt Yoksa) -->
+            <div id="empty-state" class="hidden bg-vault-900/60 border border-dashed border-slate-800 rounded-3xl p-12 text-center">
+                <div class="w-16 h-16 rounded-2xl bg-vault-850 border border-slate-700/70 flex items-center justify-center mx-auto mb-4 text-slate-500">
+                    <i class="fa-solid fa-folder-open text-2xl"></i>
+                </div>
+                <h3 class="text-lg font-semibold text-slate-200">Kasanız Şu An Boş</h3>
+                <p class="text-sm text-slate-400 max-w-md mx-auto mt-1 mb-6">
+                    Şifrelerinizi, kurtarma anahtarlarınızı veya özel notlarınızı ekleyin. Tüm veriler kaydedildiği anda AES-256-GCM ile şifrelenir.
+                </p>
+                <button onclick="openNoteModal()" class="px-5 py-2.5 rounded-xl bg-vault-800 hover:bg-vault-700 border border-slate-700 text-emerald-400 text-sm font-medium transition inline-flex items-center gap-2">
+                    <i class="fa-solid fa-plus"></i>
+                    <span>İlk Gizli Notu Oluştur</span>
+                </button>
+            </div>
+
+            <!-- Not Kartları Izgarası -->
+            <div id="notes-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- Kartlar JS ile dinamik olarak oluşturulur -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- MODAL 1: NOT EKLE / DÜZENLE -->
+    <div id="note-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-vault-900 border border-slate-700 rounded-3xl w-full max-w-lg p-6 shadow-2xl transform transition-all">
+            <div class="flex items-center justify-between pb-4 border-b border-slate-800">
+                <h3 id="note-modal-title" class="text-lg font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-file-shield text-emerald-400"></i>
+                    <span>Yeni Gizli Kayıt</span>
+                </h3>
+                <button onclick="closeNoteModal()" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <form id="note-form" onsubmit="saveNote(event)" class="space-y-4 mt-4">
+                <input type="hidden" id="note-id">
+                
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Kayıt Başlığı *</label>
+                        <input type="text" id="note-title" required placeholder="Örn: Kripto Cüzdan Kurtarma Kelimeleri"
+                            class="w-full bg-vault-950 border border-slate-700 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Kategori</label>
+                        <select id="note-category" class="w-full bg-vault-950 border border-slate-700 focus:border-emerald-500 rounded-xl px-3 py-2.5 text-sm text-slate-200 outline-none">
+                            <option value="Gizli Not">Gizli Not</option>
+                            <option value="Parola / Hesap">Parola / Hesap</option>
+                            <option value="Finans / Kart">Finans / Kart</option>
+                            <option value="Kurtarma Kodu">Kurtarma Kodu</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex justify-between items-center mb-1">
+                        <label class="block text-xs font-medium text-slate-400">Şifrelenecek İçerik *</label>
+                        <button type="button" onclick="generateRandomPassword()" class="text-[11px] text-emerald-400 hover:text-emerald-300 flex items-center gap-1">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> Güçlü Parola Üret & Ekle
+                        </button>
+                    </div>
+                    <textarea id="note-content" rows="6" required placeholder="Buraya yazacağınız her şey sadece sizin anahtarınızla şifrelenerek saklanacaktır..."
+                        class="w-full bg-vault-950 border border-slate-700 focus:border-emerald-500 rounded-xl p-3.5 text-sm font-mono text-slate-100 outline-none resize-y"></textarea>
+                </div>
+
+                <div class="flex items-center justify-end gap-3 pt-2">
+                    <button type="button" onclick="closeNoteModal()" class="px-4 py-2.5 rounded-xl bg-vault-800 hover:bg-vault-700 text-slate-300 text-sm font-medium transition">
+                        İptal
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold shadow-glow transition flex items-center gap-2">
+                        <i class="fa-solid fa-lock"></i>
+                        <span>Şifrele ve Kaydet</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 2: HAM ŞİFRELİ VERİ (CIPHERTEXT) VE YEDEKLEME -->
+    <div id="raw-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-vault-900 border border-slate-700 rounded-3xl w-full max-w-2xl p-6 shadow-2xl">
+            <div class="flex items-center justify-between pb-4 border-b border-slate-800">
+                <div>
+                    <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-microchip text-emerald-400"></i>
+                        <span>AES-256-GCM Ham Şifreli Veri (Ciphertext)</span>
+                    </h3>
+                    <p class="text-xs text-slate-400 mt-0.5">Tarayıcı hafızasında (localStorage) tutulan gerçek şifreli JSON yapısı.</p>
+                </div>
+                <button onclick="closeRawModal()" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <div class="mt-4 space-y-4">
+                <div class="grid grid-cols-3 gap-2 text-center font-mono text-xs">
+                    <div class="bg-vault-950 p-2.5 rounded-xl border border-slate-800">
+                        <span class="text-slate-500 block text-[10px]">ALGORİTMA</span>
+                        <span class="text-emerald-400 font-semibold">AES-GCM (256-bit)</span>
+                    </div>
+                    <div class="bg-vault-950 p-2.5 rounded-xl border border-slate-800">
+                        <span class="text-slate-500 block text-[10px]">ANAHTAR TÜRETME</span>
+                        <span class="text-slate-200 font-semibold">PBKDF2-SHA256</span>
+                    </div>
+                    <div class="bg-vault-950 p-2.5 rounded-xl border border-slate-800">
+                        <span class="text-slate-500 block text-[10px]">IV / SALT</span>
+                        <span class="text-slate-200 font-semibold">96-bit / 128-bit</span>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1.5">Şifrelenmiş Veri Paketi (Salt + IV + Ciphertext + Auth Tag):</label>
+                    <textarea id="raw-ciphertext-view" readonly rows="8"
+                        class="w-full bg-vault-950 border border-slate-800 rounded-xl p-3.5 text-xs font-mono text-emerald-400/90 outline-none select-all"></textarea>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+                    <button onclick="copyRawCiphertext()" class="px-4 py-2.5 rounded-xl bg-vault-800 hover:bg-vault-700 border border-slate-700 text-slate-200 text-xs font-medium transition flex items-center gap-2">
+                        <i class="fa-regular fa-copy"></i>
+                        <span>Ham Veriyi Kopyala</span>
+                    </button>
+
+                    <button onclick="exportBackupJSON()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-glow transition flex items-center gap-2">
+                        <i class="fa-solid fa-download"></i>
+                        <span>Şifreli Yedeği İndir (.JSON)</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 3: KASAYI SIFIRLAMA ONAY PENCERESİ (confirm() yerine özel modal) -->
+    <div id="reset-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-vault-900 border border-red-500/40 rounded-3xl w-full max-w-md p-6 shadow-2xl">
+            <div class="w-12 h-12 rounded-2xl bg-red-500/10 border border-red-500/30 flex items-center justify-center text-red-400 mb-4">
+                <i class="fa-solid fa-triangle-exclamation text-xl"></i>
+            </div>
+            <h3 class="text-lg font-bold text-white">Kasayı Tamamen Sıfırla?</h3>
+            <p class="text-sm text-slate-400 mt-2 leading-relaxed">
+                Bu işlem tarayıcıda saklanan mevcut şifreli kasayı ve içindeki <strong>tüm gizli kayıtları kalıcı olarak silecektir</strong>. Yedeğiniz yoksa bu işlem geri alınamaz.
+            </p>
+            <div class="flex items-center justify-end gap-3 mt-6">
+                <button onclick="closeResetModal()" class="px-4 py-2.5 rounded-xl bg-vault-800 hover:bg-vault-700 text-slate-300 text-sm font-medium transition">
+                    Vazgeç
+                </button>
+                <button onclick="confirmResetVault()" class="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-sm font-semibold shadow-glow-red transition">
+                    Evet, Verileri Sil ve Sıfırla
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- BİLDİRİM TOAST MESAJI -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div id="toast-box" class="bg-vault-850 border border-slate-700 text-slate-100 px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 text-sm">
+            <i id="toast-icon" class="fa-solid fa-circle-check text-emerald-400"></i>
+            <span id="toast-message">İşlem başarılı</span>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * AES-256-GCM DİJİTAL KASA KRİPTOGRAFİ VE DURUM YÖNETİMİ
+         * ============================================================================
+         * - Anahtar Türetme: PBKDF2 (HMAC-SHA-256, 310.000 iterasyon, 128-bit Salt)
+         * - Şifreleme: AES-GCM (256-bit anahtar, 96-bit rastgele IV)
+         * - Sıfır Bilgi (Zero-Knowledge): Ana parola veya türetilen CryptoKey asla diske yazılmaz.
+         */
+
+        const STORAGE_KEY = 'aes256_steel_vault_v1';
+        const PBKDF2_ITERATIONS = 310000;
+
+        // Uygulama Oturum Durumu (Sadece RAM'de tutulur, sayfa yenilenince veya kilitlenince silinir)
+        let sessionCryptoKey = null;
+        let sessionSalt = null; // Uint8Array
+        let decryptedNotes = []; // [{ id, title, category, content, updatedAt }]
+        let isNewVaultMode = false;
+
+        // Sayfa Yüklendiğinde Başlat
+        async function loadPublishedEncryptedBackup() {
+            // Yalnızca bu tarayıcıda henüz kasa yoksa yayımlanmış şifreli yedeği al.
+            // Var olan yerel kasa asla sunucudaki dosyayla ezilmez.
+            if (localStorage.getItem(STORAGE_KEY)) return;
+            try {
+                const response = await fetch('./vault-backup.json', { cache: 'no-store' });
+                if (!response.ok) return;
+                const backup = await response.json();
+                if (!backup || backup.cipher !== 'AES-256-GCM' ||
+                    backup.kdf !== 'PBKDF2-SHA256' ||
+                    !backup.salt || !backup.iv || !backup.ciphertext) return;
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(backup));
+            } catch (error) {
+                console.warn('Yayımlanmış şifreli yedek yüklenemedi:', error);
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', async () => {
+            await loadPublishedEncryptedBackup();
+            checkVaultExistence();
+
+            // Yeni kasa oluşturulurken parola gücü dinleyicisi
+            document.getElementById('master-password').addEventListener('input', (e) => {
+                if (isNewVaultMode) {
+                    updatePasswordStrength(e.target.value);
+                }
+            });
+        });
+
+        // ============================================================================
+        // 1. KRİPTOGRAFİ YARDIMCI FONKSİYONLARI (WEB CRYPTO API)
+        // ============================================================================
+
+        function arrayBufferToBase64(buffer) {
+            const bytes = new Uint8Array(buffer);
+            let binary = '';
+            for (let i = 0; i < bytes.byteLength; i++) {
+                binary += String.fromCharCode(bytes[i]);
+            }
+            return window.btoa(binary);
+        }
+
+        function base64ToArrayBuffer(base64) {
+            const binaryString = window.atob(base64);
+            const len = binaryString.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binaryString.charCodeAt(i);
+            }
+            return bytes;
+        }
+
+        /**
+         * Kullanıcı parolasından PBKDF2 kullanarak 256-bit AES-GCM anahtarı türetir.
+         */
+        async function deriveAESKey(password, saltBytes) {
+            const encoder = new TextEncoder();
+            const keyMaterial = await window.crypto.subtle.importKey(
+                'raw',
+                encoder.encode(password),
+                { name: 'PBKDF2' },
+                false,
+                ['deriveKey']
+            );
+
+            return await window.crypto.subtle.deriveKey(
+                {
+                    name: 'PBKDF2',
+                    salt: saltBytes,
+                    iterations: PBKDF2_ITERATIONS,
+                    hash: 'SHA-256'
+                },
+                keyMaterial,
+                { name: 'AES-GCM', length: 256 },
+                false, // Dışa aktarılamaz (extractable: false) - Ekstra güvenlik
+                ['encrypt', 'decrypt']
+            );
+        }
+
+        /**
+         * Not listesini AES-256-GCM ile şifreler ve localStorage'a kaydeder.
+         * Her kayıtta benzersiz ve rastgele 96-bit (12 byte) IV üretilir.
+         */
+        async function encryptAndPersistVault() {
+            if (!sessionCryptoKey || !sessionSalt) return;
+
+            try {
+                const encoder = new TextEncoder();
+                const iv = window.crypto.getRandomValues(new Uint8Array(12));
+                const payloadObject = {
+                    magic: 'KASA256_VERIFIED', // Parola doğrulama imzası
+                    notes: decryptedNotes
+                };
+                const plaintextBytes = encoder.encode(JSON.stringify(payloadObject));
+
+                const ciphertextBuffer = await window.crypto.subtle.encrypt(
+                    { name: 'AES-GCM', iv: iv },
+                    sessionCryptoKey,
+                    plaintextBytes
+                );
+
+                const encryptedPackage = {
+                    version: 1,
+                    cipher: 'AES-256-GCM',
+                    kdf: 'PBKDF2-SHA256',
+                    iterations: PBKDF2_ITERATIONS,
+                    salt: arrayBufferToBase64(sessionSalt),
+                    iv: arrayBufferToBase64(iv),
+                    ciphertext: arrayBufferToBase64(ciphertextBuffer),
+                    lastModified: new Date().toISOString()
+                };
+
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(encryptedPackage));
+            } catch (err) {
+                console.error('Şifreleme hatası:', err);
+                showToast('Veri şifrelenirken kritik bir hata oluştu!', 'error');
+            }
+        }
+
+        /**
+         * localStorage'daki şifreli paketi verilen parola ile çözmeyi dener.
+         * Parola yanlışsa AES-GCM kimlik doğrulama etiketi (Auth Tag) hata fırlatır.
+         */
+        async function decryptVaultData(password, encryptedPackage) {
+            const saltBytes = base64ToArrayBuffer(encryptedPackage.salt);
+            const ivBytes = base64ToArrayBuffer(encryptedPackage.iv);
+            const ciphertextBytes = base64ToArrayBuffer(encryptedPackage.ciphertext);
+
+            const key = await deriveAESKey(password, saltBytes);
+
+            const decryptedBuffer = await window.crypto.subtle.decrypt(
+                { name: 'AES-GCM', iv: ivBytes },
+                key,
+                ciphertextBytes
+            );
+
+            const decoder = new TextDecoder();
+            const parsed = JSON.parse(decoder.decode(decryptedBuffer));
+
+            if (parsed.magic !== 'KASA256_VERIFIED') {
+                throw new Error('Geçersiz kasa imzası');
+            }
+
+            return {
+                key,
+                saltBytes,
+                notes: parsed.notes || []
+            };
+        }
+
+        // ============================================================================
+        // 2. KASA KİLİT AÇMA / OLUŞTURMA / KİLİTLEME AKIŞI
+        // ============================================================================
+
+        function checkVaultExistence() {
+            const existing = localStorage.getItem(STORAGE_KEY);
+            const mainHeader = document.getElementById('main-header');
+            const lockScreen = document.getElementById('lock-screen');
+            const lockCard = document.getElementById('lock-card');
+            const wheelWrapper = document.getElementById('wheel-wrapper');
+            const vaultWheel = document.getElementById('vault-wheel');
+            const lockHeaderTexts = document.getElementById('lock-header-texts');
+            const masterLabel = document.getElementById('master-password-label');
+            const masterInput = document.getElementById('master-password');
+            const confirmGroup = document.getElementById('confirm-password-group');
+            const confirmInput = document.getElementById('confirm-password');
+            const authSubmitBtn = document.getElementById('auth-submit-btn');
+            const minimalUnlockBtn = document.getElementById('minimal-unlock-btn');
+            const lockFooterActions = document.getElementById('lock-footer-actions');
+            const cryptoBadge = document.getElementById('crypto-badge');
+
+            if (!existing) {
+                // Yeni Kasa Oluşturma Modu (İlk Kurulum)
+                isNewVaultMode = true;
+                mainHeader.classList.remove('hidden');
+                lockScreen.className = 'w-full max-w-md transition-all duration-300';
+                lockCard.className = 'bg-gradient-to-b from-vault-850 to-vault-900 border border-slate-700/70 rounded-3xl p-6 sm:p-8 shadow-steel relative overflow-hidden';
+                wheelWrapper.className = 'flex flex-col items-center text-center mb-7';
+                vaultWheel.classList.add('mb-4');
+                lockHeaderTexts.classList.remove('hidden');
+                masterLabel.classList.remove('hidden');
+                masterInput.placeholder = '••••••••••••';
+
+                document.getElementById('lock-title').textContent = 'Yeni Çelik Kasa Oluştur';
+                document.getElementById('lock-subtitle').textContent = 'Verilerinizi AES-256-GCM ile korumak için güçlü bir ana parola belirleyin.';
+                confirmGroup.classList.remove('hidden');
+                confirmInput.required = true;
+                authSubmitBtn.classList.remove('hidden');
+                document.getElementById('auth-btn-text').textContent = 'Kasayı Oluştur ve Kilitle';
+                minimalUnlockBtn.classList.add('hidden');
+                lockFooterActions.classList.remove('hidden');
+                document.getElementById('reset-vault-trigger').classList.add('hidden');
+                cryptoBadge.classList.remove('hidden');
+            } else {
+                // Mevcut Kasa Kilidi Açma Modu (Ultra Minimalist: Yalnızca Kasa Simgesi + Şifre Giriş Yuvası)
+                isNewVaultMode = false;
+                mainHeader.classList.add('hidden');
+                lockScreen.className = 'w-full max-w-sm transition-all duration-300';
+                lockCard.className = 'bg-vault-900/90 border border-slate-800 rounded-3xl p-7 shadow-steel relative overflow-hidden';
+                wheelWrapper.className = 'flex flex-col items-center text-center mb-6';
+                vaultWheel.classList.remove('mb-4');
+                lockHeaderTexts.classList.add('hidden');
+                masterLabel.classList.add('hidden');
+                masterInput.placeholder = 'Kasa Parolası';
+
+                confirmGroup.classList.add('hidden');
+                confirmInput.required = false;
+                authSubmitBtn.classList.add('hidden');
+                minimalUnlockBtn.classList.remove('hidden');
+                lockFooterActions.classList.add('hidden');
+                cryptoBadge.classList.add('hidden');
+
+                setTimeout(() => masterInput.focus(), 50);
+            }
+        }
+
+        async function handleAuthSubmit(e) {
+            e.preventDefault();
+            const passwordInput = document.getElementById('master-password');
+            const confirmInput = document.getElementById('confirm-password');
+            const submitBtn = isNewVaultMode ? document.getElementById('auth-submit-btn') : document.getElementById('minimal-unlock-btn');
+            const password = passwordInput.value;
+
+            if (!password) return;
+
+            // Butonu yükleniyor durumuna al (PBKDF2 310k iterasyon kısa bir işlem süresi alır)
+            const originalBtnHTML = submitBtn.innerHTML;
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = isNewVaultMode
+                ? `<i class="fa-solid fa-circle-notch fa-spin"></i> <span>Anahtar Türetiliyor (PBKDF2)...</span>`
+                : `<i class="fa-solid fa-circle-notch fa-spin"></i>`;
+
+            // UI'ın güncellenmesi için kısa gecikme
+            await new Promise(r => setTimeout(r, 40));
+
+            try {
+                if (isNewVaultMode) {
+                    if (password.length < 6) {
+                        showToast('Güvenliğiniz için en az 6 karakterli bir parola seçin.', 'error');
+                        return;
+                    }
+                    if (password !== confirmInput.value) {
+                        showToast('Girdiğiniz parolalar birbiriyle eşleşmiyor!', 'error');
+                        return;
+                    }
+
+                    // Yeni rastgele 128-bit Salt üret ve anahtarı türet
+                    sessionSalt = window.crypto.getRandomValues(new Uint8Array(16));
+                    sessionCryptoKey = await deriveAESKey(password, sessionSalt);
+                    decryptedNotes = [];
+
+                    await encryptAndPersistVault();
+                    animateWheelAndUnlock('Yeni AES-256 kasa başarıyla oluşturuldu!');
+                } else {
+                    const rawStorage = localStorage.getItem(STORAGE_KEY);
+                    const encryptedPackage = JSON.parse(rawStorage);
+
+                    const result = await decryptVaultData(password, encryptedPackage);
+                    sessionCryptoKey = result.key;
+                    sessionSalt = result.saltBytes;
+                    decryptedNotes = result.notes;
+
+                    animateWheelAndUnlock('Kasa kilidi açıldı. Hoş geldiniz!');
+                }
+
+                passwordInput.value = '';
+                confirmInput.value = '';
+            } catch (err) {
+                // Hatalı parola durumunda kasa çarkını salla
+                const wheel = document.getElementById('vault-wheel');
+                wheel.classList.add('border-red-500');
+                setTimeout(() => wheel.classList.remove('border-red-500'), 800);
+                showToast('Hatalı ana parola! Şifre çözülemedi.', 'error');
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = originalBtnHTML;
+            }
+        }
+
+        function animateWheelAndUnlock(message) {
+            const wheel = document.getElementById('vault-wheel');
+            wheel.style.transform = 'rotate(180deg)';
+
+            setTimeout(() => {
+                document.getElementById('main-header').classList.remove('hidden');
+                document.getElementById('lock-screen').classList.add('hidden');
+                document.getElementById('vault-dashboard').classList.remove('hidden');
+                document.getElementById('unlocked-controls').classList.remove('hidden');
+
+                // Üst durum çubuğunu güncelle
+                const indicator = document.getElementById('status-indicator');
+                indicator.classList.remove('text-red-400');
+                indicator.classList.add('text-emerald-400', 'border-emerald-500/40', 'shadow-glow');
+                document.getElementById('header-lock-icon').className = 'fa-solid fa-lock-open text-lg';
+                document.getElementById('vault-status-text').textContent = 'DURUM: AÇIK • OTURUM BELLEKTE ŞİFRELİ';
+                document.getElementById('vault-status-text').classList.replace('text-slate-400', 'text-emerald-400');
+
+                wheel.style.transform = 'rotate(0deg)';
+                renderNotes();
+                showToast(message, 'success');
+            }, 350);
+        }
+
+        function lockVault() {
+            // RAM'deki anahtarı ve düz metin notları tamamen temizle
+            sessionCryptoKey = null;
+            sessionSalt = null;
+            decryptedNotes = [];
+            document.getElementById('notes-grid').innerHTML = '';
+            document.getElementById('search-notes').value = '';
+
+            // Arayüzü kilit ekranına döndür
+            document.getElementById('vault-dashboard').classList.add('hidden');
+            document.getElementById('unlocked-controls').classList.add('hidden');
+            document.getElementById('lock-screen').classList.remove('hidden');
+
+            // Üst durum çubuğunu kilitli yap
+            const indicator = document.getElementById('status-indicator');
+            indicator.classList.add('text-red-400');
+            indicator.classList.remove('text-emerald-400', 'border-emerald-500/40', 'shadow-glow');
+            document.getElementById('header-lock-icon').className = 'fa-solid fa-vault text-lg';
+            document.getElementById('vault-status-text').textContent = 'DURUM: KİLİTLİ • SIFIR BİLGİ MİMARİSİ';
+            document.getElementById('vault-status-text').classList.replace('text-emerald-400', 'text-slate-400');
+
+            checkVaultExistence();
+            showToast('Kasa kilitlendi ve bellek temizlendi.', 'info');
+        }
+
+        // ============================================================================
+        // 3. GİZLİ NOT CRUD (EKLEME, DÜZENLEME, SİLME, GÖRÜNTÜLEME)
+        // ============================================================================
+
+        function renderNotes() {
+            const grid = document.getElementById('notes-grid');
+            const emptyState = document.getElementById('empty-state');
+            const query = document.getElementById('search-notes').value.toLowerCase().trim();
+            const countBadge = document.getElementById('note-count-badge');
+
+            countBadge.textContent = `${decryptedNotes.length} Kayıt Şifreli`;
+
+            const filtered = decryptedNotes.filter(note =>
+                note.title.toLowerCase().includes(query) ||
+                note.category.toLowerCase().includes(query) ||
+                note.content.toLowerCase().includes(query)
+            );
+
+            if (decryptedNotes.length === 0) {
+                grid.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `<div class="col-span-full text-center py-10 text-slate-500 text-sm">Aramanızla eşleşen kayıt bulunamadı.</div>`;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(note => {
+                const dateStr = new Date(note.updatedAt).toLocaleDateString('tr-TR', {
+                    day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
+                });
+
+                const categoryColors = {
+                    'Gizli Not': 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
+                    'Parola / Hesap': 'bg-blue-500/10 text-blue-400 border-blue-500/20',
+                    'Finans / Kart': 'bg-amber-500/10 text-amber-400 border-amber-500/20',
+                    'Kurtarma Kodu': 'bg-purple-500/10 text-purple-400 border-purple-500/20'
+                };
+                const badgeClass = categoryColors[note.category] || categoryColors['Gizli Not'];
+
+                return `
+                <div class="bg-vault-900 border border-slate-800 hover:border-slate-700 rounded-2xl p-5 flex flex-col justify-between shadow-lg transition group">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-3">
+                            <span class="text-[11px] font-medium px-2.5 py-0.5 rounded-full border ${badgeClass}">
+                                ${escapeHTML(note.category)}
+                            </span>
+                            <div class="flex items-center gap-1">
+                                <button onclick="toggleNoteMask('${note.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-emerald-400 hover:bg-vault-800 transition" title="İçeriği Göster / Gizle">
+                                    <i id="mask-icon-${note.id}" class="fa-regular fa-eye"></i>
+                                </button>
+                                <button onclick="copyNoteContent('${note.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-vault-800 transition" title="İçeriği Kopyala">
+                                    <i class="fa-regular fa-copy"></i>
+                                </button>
+                                <button onclick="openNoteModal('${note.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-amber-400 hover:bg-vault-800 transition" title="Düzenle">
+                                    <i class="fa-regular fa-pen-to-square"></i>
+                                </button>
+                                <button onclick="deleteNote('${note.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-red-400 hover:bg-vault-800 transition" title="Sil">
+                                    <i class="fa-regular fa-trash-can"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <h4 class="font-bold text-slate-100 text-base mb-2 line-clamp-1">${escapeHTML(note.title)}</h4>
+
+                        <!-- Varsayılan olarak güvenlik için maskelenmiş içerik -->
+                        <div id="content-box-${note.id}" data-masked="true" class="bg-vault-950 border border-slate-800/90 rounded-xl p-3 font-mono text-xs text-slate-400 break-words whitespace-pre-wrap min-h-[76px] max-h-40 overflow-y-auto select-all">••••••••••••••••••••••••••••</div>
+                    </div>
+
+                    <div class="mt-4 pt-3 border-t border-slate-800/70 flex items-center justify-between text-[11px] text-slate-500 font-mono">
+                        <span><i class="fa-solid fa-shield text-emerald-500/70 mr-1"></i>AES-256</span>
+                        <span>${dateStr}</span>
+                    </div>
+                </div>
+                `;
+            }).join('');
+        }
+
+        function toggleNoteMask(id) {
+            const note = decryptedNotes.find(n => n.id === id);
+            if (!note) return;
+
+            const box = document.getElementById(`content-box-${id}`);
+            const icon = document.getElementById(`mask-icon-${id}`);
+            const isMasked = box.getAttribute('data-masked') === 'true';
+
+            if (isMasked) {
+                box.textContent = note.content;
+                box.classList.replace('text-slate-400', 'text-emerald-300');
+                box.setAttribute('data-masked', 'false');
+                icon.className = 'fa-regular fa-eye-slash text-emerald-400';
+            } else {
+                box.textContent = '••••••••••••••••••••••••••••';
+                box.classList.replace('text-emerald-300', 'text-slate-400');
+                box.setAttribute('data-masked', 'true');
+                icon.className = 'fa-regular fa-eye';
+            }
+        }
+
+        function openNoteModal(editId = null) {
+            const modal = document.getElementById('note-modal');
+            const titleEl = document.getElementById('note-modal-title');
+            const idInput = document.getElementById('note-id');
+            const noteTitle = document.getElementById('note-title');
+            const noteCategory = document.getElementById('note-category');
+            const noteContent = document.getElementById('note-content');
+
+            if (editId) {
+                const note = decryptedNotes.find(n => n.id === editId);
+                if (!note) return;
+                titleEl.innerHTML = `<i class="fa-solid fa-pen-to-square text-amber-400"></i> <span>Gizli Kaydı Düzenle</span>`;
+                idInput.value = note.id;
+                noteTitle.value = note.title;
+                noteCategory.value = note.category;
+                noteContent.value = note.content;
+            } else {
+                titleEl.innerHTML = `<i class="fa-solid fa-file-shield text-emerald-400"></i> <span>Yeni Gizli Kayıt</span>`;
+                idInput.value = '';
+                noteTitle.value = '';
+                noteCategory.value = 'Gizli Not';
+                noteContent.value = '';
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            noteTitle.focus();
+        }
+
+        function closeNoteModal() {
+            const modal = document.getElementById('note-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        async function saveNote(e) {
+            e.preventDefault();
+            const id = document.getElementById('note-id').value;
+            const title = document.getElementById('note-title').value.trim();
+            const category = document.getElementById('note-category').value;
+            const content = document.getElementById('note-content').value;
+
+            if (!title || !content) return;
+
+            if (id) {
+                const index = decryptedNotes.findIndex(n => n.id === id);
+                if (index !== -1) {
+                    decryptedNotes[index] = {
+                        ...decryptedNotes[index],
+                        title,
+                        category,
+                        content,
+                        updatedAt: new Date().toISOString()
+                    };
+                }
+            } else {
+                decryptedNotes.unshift({
+                    id: crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(),
+                    title,
+                    category,
+                    content,
+                    updatedAt: new Date().toISOString()
+                });
+            }
+
+            await encryptAndPersistVault();
+            closeNoteModal();
+            renderNotes();
+            showToast('Kayıt AES-256-GCM ile şifrelenip kaydedildi.', 'success');
+        }
+
+        async function deleteNote(id) {
+            decryptedNotes = decryptedNotes.filter(n => n.id !== id);
+            await encryptAndPersistVault();
+            renderNotes();
+            showToast('Kayıt silindi ve kasa yeniden şifrelendi.', 'info');
+        }
+
+        function copyNoteContent(id) {
+            const note = decryptedNotes.find(n => n.id === id);
+            if (!note) return;
+            copyTextFallback(note.content, 'Gizli içerik panoya kopyalandı!');
+        }
+
+        // ============================================================================
+        // 4. HAM VERİ (CIPHERTEXT), YEDEKLEME (EXPORT/IMPORT) VE SIFIRLAMA
+        // ============================================================================
+
+        function openRawModal() {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            const formatted = raw ? JSON.stringify(JSON.parse(raw), null, 2) : 'Kayıtlı veri yok.';
+            document.getElementById('raw-ciphertext-view').value = formatted;
+
+            const modal = document.getElementById('raw-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeRawModal() {
+            const modal = document.getElementById('raw-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function copyRawCiphertext() {
+            const text = document.getElementById('raw-ciphertext-view').value;
+            copyTextFallback(text, 'Şifrelenmiş ham JSON verisi panoya kopyalandı.');
+        }
+
+        function exportBackupJSON() {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) return;
+
+            const blob = new Blob([raw], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const dateTag = new Date().toISOString().slice(0, 10);
+            a.href = url;
+            a.download = `kasa-256-yedek-${dateTag}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            showToast('Şifreli JSON yedek dosyası indirildi.', 'success');
+        }
+
+        function importBackupFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (!parsed.salt || !parsed.iv || !parsed.ciphertext) {
+                        throw new Error('Geçersiz yedek formatı');
+                    }
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+                    checkVaultExistence();
+                    showToast('Şifreli yedek yüklendi! Şimdi ana parolanızla kilidi açın.', 'success');
+                } catch (err) {
+                    showToast('Geçersiz veya bozuk JSON yedek dosyası!', 'error');
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        function openResetModal() {
+            const modal = document.getElementById('reset-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeResetModal() {
+            const modal = document.getElementById('reset-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function confirmResetVault() {
+            localStorage.removeItem(STORAGE_KEY);
+            sessionCryptoKey = null;
+            sessionSalt = null;
+            decryptedNotes = [];
+            closeResetModal();
+            checkVaultExistence();
+            showToast('Kasa sıfırlandı. Yeni bir kasa oluşturabilirsiniz.', 'info');
+        }
+
+        // ============================================================================
+        // 5. YARDIMCI ARAÇLAR (PAROLA ÜRETİCİ, GÜÇ ÖLÇER, PANOYA KOPYALAMA, TOAST)
+        // ============================================================================
+
+        function generateRandomPassword() {
+            const charset = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()_+-=[]{}|;:,.<>?';
+            const randomValues = window.crypto.getRandomValues(new Uint32Array(20));
+            let generated = '';
+            for (let i = 0; i < 20; i++) {
+                generated += charset[randomValues[i] % charset.length];
+            }
+            const textarea = document.getElementById('note-content');
+            textarea.value = textarea.value ? `${textarea.value}\n${generated}` : generated;
+            showToast('Kriptografik rastgele parola eklendi.', 'info');
+        }
+
+        function updatePasswordStrength(pwd) {
+            const bar = document.getElementById('strength-bar');
+            const label = document.getElementById('strength-label');
+
+            if (!pwd) {
+                bar.style.width = '0%';
+                label.textContent = 'Girilmedi';
+                label.className = 'font-mono font-medium text-slate-500';
+                return;
+            }
+
+            let score = 0;
+            if (pwd.length >= 8) score++;
+            if (pwd.length >= 12) score++;
+            if (/[A-Z]/.test(pwd) && /[a-z]/.test(pwd)) score++;
+            if (/[0-9]/.test(pwd)) score++;
+            if (/[^A-Za-z0-9]/.test(pwd)) score++;
+
+            if (score <= 2) {
+                bar.style.width = '33%';
+                bar.className = 'h-full bg-red-500 transition-all duration-300';
+                label.textContent = 'ZAYIF';
+                label.className = 'font-mono font-semibold text-red-400';
+            } else if (score <= 4) {
+                bar.style.width = '68%';
+                bar.className = 'h-full bg-amber-500 transition-all duration-300';
+                label.textContent = 'ORTA';
+                label.className = 'font-mono font-semibold text-amber-400';
+            } else {
+                bar.style.width = '100%';
+                bar.className = 'h-full bg-emerald-500 transition-all duration-300';
+                label.textContent = 'ÇOK GÜÇLÜ';
+                label.className = 'font-mono font-semibold text-emerald-400';
+            }
+        }
+
+        function togglePasswordVisibility(inputId, iconId) {
+            const input = document.getElementById(inputId);
+            const icon = document.getElementById(iconId);
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.className = 'fa-regular fa-eye-slash text-emerald-400';
+            } else {
+                input.type = 'password';
+                icon.className = 'fa-regular fa-eye';
+            }
+        }
+
+        function copyTextFallback(text, successMsg) {
+            const tempInput = document.createElement('textarea');
+            tempInput.value = text;
+            tempInput.style.position = 'fixed';
+            tempInput.style.opacity = '0';
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            try {
+                document.execCommand('copy');
+                showToast(successMsg, 'success');
+            } catch (err) {
+                showToast('Kopyalama başarısız oldu.', 'error');
+            }
+            document.body.removeChild(tempInput);
+        }
+
+        function escapeHTML(str) {
+            return str.replace(/[&<>'"]/g, tag => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                "'": '&#39;',
+                '"': '&quot;'
+            }[tag]));
+        }
+
+        let toastTimeout;
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toast-icon');
+            const msg = document.getElementById('toast-message');
+            const box = document.getElementById('toast-box');
+
+            msg.textContent = message;
+
+            if (type === 'error') {
+                icon.className = 'fa-solid fa-circle-xmark text-red-400';
+                box.className = 'bg-vault-850 border border-red-500/40 text-slate-100 px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 text-sm';
+            } else if (type === 'info') {
+                icon.className = 'fa-solid fa-shield-halved text-blue-400';
+                box.className = 'bg-vault-850 border border-blue-500/30 text-slate-100 px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 text-sm';
+            } else {
+                icon.className = 'fa-solid fa-circle-check text-emerald-400';
+                box.className = 'bg-vault-850 border border-emerald-500/40 text-slate-100 px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 text-sm';
+            }
+
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3200);
+        }
+    </script>
+</body>
+</html>
